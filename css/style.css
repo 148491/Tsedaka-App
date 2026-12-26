@@ -669,3 +669,10 @@ html.locked body { padding: 0; }
   .btn:hover { filter: brightness(1.05); }
   .btn.ghost:hover { background: color-mix(in srgb, var(--surface-2) 70%, var(--line)); }
 }
+
+/* Cases à cocher masquées : elles restent dans leur étiquette.
+   Sans ça, leur position est calculée par rapport à la fenêtre entière : elles recouvraient
+   d'autres champs (Motif) et, une fois touchées, faisaient défiler la fenêtre dans le vide. */
+.seg-opt, .toggle, .pl-excl, .settle-line { position: relative; }
+.seg-opt input, .toggle input, .pl-excl input, .settle-line input { top: 0; left: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.sheet { overflow: clip; } /* la fenêtre elle-même ne doit jamais défiler, seul son contenu */
