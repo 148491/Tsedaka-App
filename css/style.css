@@ -676,3 +676,9 @@ html.locked body { padding: 0; }
 .seg-opt, .toggle, .pl-excl, .settle-line { position: relative; }
 .seg-opt input, .toggle input, .pl-excl input, .settle-line input { top: 0; left: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 .sheet { overflow: clip; } /* la fenêtre elle-même ne doit jamais défiler, seul son contenu */
+/* La fenêtre tient toujours dans la partie visible, clavier ouvert compris. */
+.sheet { max-height: 93vh; max-height: 93dvh; }
+@media (min-width: 1000px) { .sheet { max-height: 88vh; max-height: 88dvh; } }
+.motif-sugg { grid-column: 1 / -1; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -2px 0 0; }
+.motif-sugg::-webkit-scrollbar { display: none; }
+.sugg-chip { flex: none; min-height: 34px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 13px; }

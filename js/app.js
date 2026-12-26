@@ -243,7 +243,7 @@ function pledgeRow(p = {}, removable = true) {
   return `<div class="pl-row" data-row${p.id ? ` data-pid="${p.id}"` : ''}>
     <input type="date" name="pdate" value="${p.date || todayISO()}" aria-label="Date prévue">
     <input type="text" inputmode="decimal" name="pamount" value="${p.amount ?? ''}" placeholder="Montant ₪" class="pl-amount" aria-label="Montant">
-    <input type="text" name="pmotif" value="${esc(p.motif || '')}" placeholder="Motif : pauvre, montée…" list="motifs" aria-label="Motif">
+    <input type="text" name="pmotif" value="${esc(p.motif || '')}" placeholder="Motif : pauvre, montée…" autocomplete="off" aria-label="Motif">
     ${removable ? `<button type="button" class="icon-btn sm" data-rmrow aria-label="Retirer la ligne">${ICON.trash}</button>` : ''}
     <label class="pl-excl"><input type="checkbox" name="pexcl" ${p.noMaaser ? 'checked' : ''}><span class="toggle-ui"></span><span>Hors maasser</span></label>
   </div>`;
@@ -295,7 +295,6 @@ function openPledgeForm(init = {}, { pledge = null, addRow = false } = {}) {
         <div class="pl-rows" data-rows>${pledge ? group.map((p) => pledgeRow(p, true)).join('') : pledgeRow({ date: init.date, amount: init.amount, motif: init.remark }, false)}</div>
         <button type="button" class="btn ghost sm" data-addrow>${ICON.plus}<span>Ajouter une ligne</span></button>
       </div>
-      <datalist id="motifs">${MOTIFS.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
       <div class="maaser-preview">Total promis&nbsp;: <b data-total>${money(startTotal)}</b></div>
       <div class="form-actions">
         ${pledge ? `<button type="button" class="btn danger-ghost" data-del>${ICON.trash}<span>Tout supprimer</span></button>` : ''}
@@ -308,6 +307,38 @@ function openPledgeForm(init = {}, { pledge = null, addRow = false } = {}) {
     bindBenefPicker(f);
     const sum = () => { $('[data-total]', f).textContent = money($$('[name=pamount]', rows).reduce((s, i) => s + (parseAmount(i.value) || 0), 0)); };
     f.addEventListener('input', sum);
+    // Suggestions de motif (remplace <datalist>, qui bloquait le toucher sur Android).
+    const sugg = document.createElement('div');
+    sugg.className = 'motif-sugg';
+    const showSugg = (inp) => {
+      const q = normName(inp.value);
+      const list = MOTIFS.filter((m) => !q || (normName(m).includes(q) && normName(m) !== q));
+      if (!list.length) return sugg.remove();
+      sugg.innerHTML = list.map((m) => `<button type="button" class="sugg-chip" data-sugg="${esc(m)}">${esc(m)}</button>`).join('');
+      if (sugg.previousElementSibling !== inp) inp.after(sugg);
+    };
+    f.addEventListener('focusin', (e) => { if (e.target.name === 'pmotif') showSugg(e.target); else if (!sugg.contains(e.target)) sugg.remove(); });
+    f.addEventListener('input', (e) => { if (e.target.name === 'pmotif') showSugg(e.target); });
+    // Toucher une suggestion ou « Hors maasser » ne retire pas le focus : le clavier ne se ferme pas, rien ne saute.
+    f.addEventListener('pointerdown', (e) => { if (e.target.closest('.sugg-chip, .pl-excl')) e.preventDefault(); });
+    // Bascule « Hors maasser » sans donner le focus à la case : sur téléphone, le clavier ouvert
+    // se refermait et la fenêtre se retrouvait vide.
+    f.addEventListener('click', (e) => {
+      const lab = e.target.closest('.pl-excl');
+      if (!lab || e.target.matches('input')) return;
+      e.preventDefault();
+      const cb = lab.querySelector('input');
+      cb.checked = !cb.checked;
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    sugg.addEventListener('click', (e) => {
+      const c = e.target.closest('[data-sugg]');
+      if (!c) return;
+      const inp = sugg.previousElementSibling;
+      inp.value = c.dataset.sugg;
+      sugg.remove();
+      inp.focus();
+    });
     if (addRow) {
       rows.insertAdjacentHTML('beforeend', pledgeRow({ date: todayISO() }));
       requestAnimationFrame(() => $$('[name=pamount]', rows).at(-1).focus());
