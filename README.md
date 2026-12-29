@@ -86,5 +86,6 @@ js/parser.js          décodage des phrases dictées (testé dans tests/)
 js/voice.js           reconnaissance et synthèse vocale (Web Speech API)
 js/files.js           stockage des reçus (IndexedDB)
 sw.js                 service worker (hors-ligne)
+server/assets.js       version automatique « ?v=… » (empreinte du contenu) ; js/update.js recharge les pages ouvertes
 tools/                serveur local et générateur d'icônes
 ```

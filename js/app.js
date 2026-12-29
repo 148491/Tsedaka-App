@@ -8,6 +8,7 @@ import * as voice from './voice.js';
 import { quoteFor } from './quotes.js';
 import * as drive from './drive.js';
 import * as sync from './sync.js';
+import { autoUpdate } from './update.js';
 import { putFile, getFile, deleteFile, allFileIds, prepareFile, blobToDataURL, dataURLToBlob } from './files.js';
 
 // ---------- Utilitaires ----------
@@ -52,6 +53,9 @@ const ui = { view: 'dons', year: new Date().getFullYear(), search: '', give: fal
 const VIEWS = ['dons', 'synthese', 'maaser', 'tsedaka', 'donner'];
 const TITLES = { dons: 'Mes dons', synthese: 'Synthèse', maaser: 'Maasser', tsedaka: 'Tsédaka du jour', donner: 'Donner' };
 const fromPath = () => VIEWS.find((v) => location.pathname.replace(/\/+$/, '') === '/' + v);
+// Après un rechargement automatique, on retrouve l'onglet et l'année affichés.
+const RESTORE = 'tsedaka.restore';
+try { Object.assign(ui, JSON.parse(sessionStorage.getItem(RESTORE) || '{}')); sessionStorage.removeItem(RESTORE); } catch {}
 try { ui.view = fromPath() || localStorage.getItem('tsedaka.view') || 'dons'; } catch {}
 if (!VIEWS.includes(ui.view) || (ui.view === 'donner' && !fromPath())) ui.view = 'dons';
 try { if (location.protocol !== 'file:' && !fromPath()) history.replaceState(history.state, '', '/' + ui.view); } catch {}
@@ -1690,6 +1694,14 @@ document.addEventListener('change', (e) => {
 
 render();
 sync.init();
+
+// Nouvelle version en ligne → rechargement automatique, mais jamais pendant une saisie ou un envoi.
+const typing = () => { const a = document.activeElement; return !!a?.matches('input, textarea, select') && !!a.value; };
+autoUpdate({
+  canReload: () => !sheet && !$('.viewer') && !sync.status().busy && !typing()
+    && !$$('#auth-page input').some((i) => i.type !== 'checkbox' && i.value),
+  beforeReload: () => { try { sessionStorage.setItem(RESTORE, JSON.stringify({ donTab: ui.donTab, year: ui.year, search: ui.search })); } catch {} },
+});
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
