@@ -1,11 +1,16 @@
-﻿// Service worker : l'app fonctionne hors-ligne.
-// RÃ©seau d'abord pour les fichiers de l'app (mises Ã  jour immÃ©diates), cache en secours ;
+// Service worker : l'app fonctionne hors-ligne.
+// Réseau d'abord pour les fichiers de l'app (mises à jour immédiates), cache en secours ;
 // cache d'abord pour les polices Google.
-const CACHE = 'tsedaka-v14';
+// VERSION est remplacée par le serveur (empreinte des fichiers, voir server/assets.js) : ne pas la modifier à la main.
+const VERSION = 'dev';
+const CACHE = 'tsedaka-' + VERSION;
+const v = (f) => `${f}?v=${VERSION}`;
 const SHELL = [
-  './', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/parser.js', 'js/voice.js', 'js/files.js', 'js/quotes.js',
-  'js/drive.js', 'js/config.js', 'js/sync.js', 'js/landing.js',
-  'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  './', 'manifest.webmanifest',
+  ...['css/style.css', 'js/app.js', 'js/store.js', 'js/parser.js', 'js/voice.js', 'js/files.js', 'js/quotes.js',
+    'js/drive.js', 'js/config.js', 'js/sync.js', 'js/landing.js', 'js/update.js',
+    'icons/icon.svg', 'icons/icon-192.png'].map(v),
+  'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {
@@ -23,14 +28,16 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com')) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      caches.open(CACHE).then((c) => c.put(req, res.clone()));
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(req, copy));
       return res;
     })));
     return;
   }
-  if (url.origin !== location.origin || url.pathname.includes('/api/')) return;
+  if (url.origin !== location.origin || url.pathname.includes('/api/') || url.pathname === '/version.json') return;
   e.respondWith(fetch(req).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return res;
-  }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('index.html'))));
+  }).catch(async () => (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true }))
+    || (req.mode === 'navigate' ? caches.match('./') : Response.error())));
 });

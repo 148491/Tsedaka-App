@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
+import { createAssets } from './assets.js';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -213,11 +214,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const err = (status, message) => Object.assign(new Error(message), { status });
 
 // ---------- HTTP ----------
-const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
-};
-const PUBLIC = /^\/(index\.html|sw\.js|manifest\.webmanifest|(css|js|icons)\/[\w.-]+)$/;
+const assets = createAssets(ROOT);
 
 const send = (res, code, body, headers = {}) => {
   const isObj = body !== undefined && !Buffer.isBuffer(body) && !(body instanceof Uint8Array) && typeof body !== 'string';
@@ -361,13 +358,9 @@ async function api(req, res, p) {
   return send(res, 404, { error: 'Introuvable' });
 }
 
-function serveStatic(req, res, p) {
-  if (p === '/' || !path.extname(p)) p = '/index.html'; // adresses du site (/dons, /synthese…) → l'application
-  if (!PUBLIC.test(p)) return send(res, 404, 'Not found');
-  fs.readFile(path.join(ROOT, p), (e, data) => {
-    if (e) return send(res, 404, 'Not found');
-    send(res, 200, data, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-  });
+function serveStatic(req, res) {
+  const { code, body, headers } = assets.get(req.url);
+  send(res, code, body, headers);
 }
 
 http.createServer(async (req, res) => {
@@ -379,7 +372,7 @@ http.createServer(async (req, res) => {
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(res, 400, 'Bad request'); }
   try {
     if (p.startsWith('/api/')) await api(req, res, p);
-    else if (req.method === 'GET' || req.method === 'HEAD') serveStatic(req, res, p);
+    else if (req.method === 'GET' || req.method === 'HEAD') serveStatic(req, res);
     else send(res, 405, 'Method not allowed');
   } catch (e) {
     if (!e.status) console.error(e);
