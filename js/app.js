@@ -49,10 +49,12 @@ const ICON = {
 };
 
 // ---------- État de l'interface ----------
-const ui = { view: 'dons', year: new Date().getFullYear(), search: '', give: false, donTab: 'done' };
+const ui = { view: 'dons', year: new Date().getFullYear(), search: '', give: false, donTab: 'done', group: 'month' };
+const closedGroups = new Set(); // organismes repliés dans la vue « Par organisme »
 const VIEWS = ['dons', 'synthese', 'maaser', 'tsedaka', 'donner'];
 const TITLES = { dons: 'Mes dons', synthese: 'Synthèse', maaser: 'Maasser', tsedaka: 'Tsédaka du jour', donner: 'Donner' };
 const fromPath = () => VIEWS.find((v) => location.pathname.replace(/\/+$/, '') === '/' + v);
+try { if (localStorage.getItem('tsedaka.group') === 'benef') ui.group = 'benef'; } catch {}
 // Après un rechargement automatique, on retrouve l'onglet et l'année affichés.
 const RESTORE = 'tsedaka.restore';
 try { Object.assign(ui, JSON.parse(sessionStorage.getItem(RESTORE) || '{}')); sessionStorage.removeItem(RESTORE); } catch {}
@@ -197,6 +199,10 @@ views.dons = () => {
     ${deskKpis()}
     ${quoteCard(['tsedaka', 'joie'], true)}
     <label class="search">${ICON.search}<input type="search" placeholder="Rechercher un bénéficiaire, une remarque…" value="${esc(ui.search)}" data-input="search"></label>
+    <div class="tabs2 view-tabs" role="group" aria-label="Regrouper les dons">
+      <button class="tab2 ${ui.group === 'month' ? 'on' : ''}" data-act="don-group" data-g="month" aria-pressed="${ui.group === 'month'}">Par mois</button>
+      <button class="tab2 ${ui.group === 'benef' ? 'on' : ''}" data-act="don-group" data-g="benef" aria-pressed="${ui.group === 'benef'}">Par organisme</button>
+    </div>
     <div id="don-list"></div>`}
   </section>`;
 };
@@ -505,6 +511,7 @@ function renderDonList() {
       ${q ? '' : '<p class="muted">Ajoutez votre premier don, ou dictez-le d’une seule phrase.</p>'}</div>`;
     return;
   }
+  if (ui.group === 'benef') { box.innerHTML = donGroupsHtml(rows, !!q); return; }
   let html = '';
   let month = '';
   for (const { d, sort, n } of rows) {
@@ -514,15 +521,22 @@ function renderDonList() {
       const total = S().donations.reduce((s, d) => s + d.amount * occurrences(d).filter((o) => o.startsWith(m)).length, 0);
       html += `<div class="month"><span>${esc(fmtDate(m + '-01', { month: 'long', year: 'numeric' }))}</span><span>${money(total)}</span></div>`;
     }
-    const b = getBeneficiary(d.beneficiaryId);
-    const name = b?.name || d.beneficiaryName;
+    html += donRowHtml({ d, sort, n });
+  }
+  box.innerHTML = html;
+}
+
+// Une ligne de don. Dans la vue « Par organisme », le nom est déjà en tête de groupe : la date prend sa place.
+function donRowHtml({ d, sort, n }, grouped = false) {
+  const name = getBeneficiary(d.beneficiaryId)?.name || d.beneficiaryName;
+  const date = esc(fmtDate(d.recurring ? sort : d.date, { day: 'numeric', month: grouped ? 'long' : 'short' }));
     const rec = d.recurring
       ? `<span class="chip rec">${ICON.repeat}${FREQ[d.recurring.freq]} · ${n}×${d.recurring.end ? ` · fin ${fmtDate(d.recurring.end, { day: 'numeric', month: 'short' })}` : ''}</span>` : '';
-    html += `<article class="don" data-act="edit-don" data-id="${d.id}" tabindex="0">
-      <span class="avatar" style="--h:${hue(name)}">${esc(initial(name))}</span>
+    return `<article class="don" data-act="edit-don" data-id="${d.id}" tabindex="0">
+      ${grouped ? '' : `<span class="avatar" style="--h:${hue(name)}">${esc(initial(name))}</span>`}
       <span class="don-main">
-        <span class="don-name">${esc(name)}${d.attachments?.length ? `<span class="clip" title="Reçu joint">${ICON.clip}</span>` : ''}</span>
-        <span class="don-meta">${esc(fmtDate(d.recurring ? sort : d.date, { day: 'numeric', month: 'short' }))} · ${esc(PAYMENTS[d.payment] || '—')}</span>
+        <span class="don-name">${grouped ? date : esc(name)}${d.attachments?.length ? `<span class="clip" title="Reçu joint">${ICON.clip}</span>` : ''}</span>
+        <span class="don-meta">${grouped ? '' : date + ' · '}${esc(PAYMENTS[d.payment] || '—')}</span>
         ${rec}
         ${d.maaserExcl?.amount ? `<span class="chip excl" title="${esc(d.maaserExcl.reason)}">Hors maasser −${money(d.maaserExcl.amount)}${d.maaserExcl.reason ? ' · ' + esc(d.maaserExcl.reason) : ''}</span>` : ''}
         ${d.remark ? `<span class="don-remark-row"><span class="don-remark">${esc(d.remark)}</span>
@@ -533,8 +547,43 @@ function renderDonList() {
         <button class="badge sif-${d.sif46}" data-act="cycle-sif" data-id="${d.id}" title="Changer le statut Sif 46">${d.sif46 === 'none' ? 'Sans Sif 46' : 'Sif 46 · ' + SIF[d.sif46]}</button>
       </span>
     </article>`;
+}
+
+// Vue « Par organisme » : total et Sif 46 de chacun, pour pointer les reçus. Organismes d'abord, puis personnes.
+function donGroupsHtml(rows, searching) {
+  const groups = new Map();
+  for (const r of rows) {
+    const b = getBeneficiary(r.d.beneficiaryId);
+    const name = b?.name || r.d.beneficiaryName || 'Sans nom';
+    const key = b ? b.id : 'n:' + normName(name);
+    if (!groups.has(key)) groups.set(key, { key, name, person: (b?.type || r.d.beneficiaryType) === 'person', rows: [], total: 0, pending: 0, got: 0, asked: 0 });
+    const g = groups.get(key);
+    const amount = r.d.amount * r.n;
+    g.rows.push(r);
+    g.total += amount;
+    if (r.d.sif46 !== 'none') g.asked++;
+    if (r.d.sif46 === 'received') g.got++;
+    if (r.d.sif46 === 'pending') g.pending += amount;
   }
-  box.innerHTML = html;
+  const list = [...groups.values()].sort((a, b) => a.person - b.person || b.total - a.total || a.name.localeCompare(b.name, 'fr'));
+  const both = list.some((g) => g.person) && list.some((g) => !g.person);
+  return list.map((g, i) => {
+    const open = searching || !closedGroups.has(g.key);
+    const title = both && (i === 0 || list[i - 1].person !== g.person) ? `<div class="month"><span>${g.person ? 'Personnes' : 'Organismes'}</span></div>` : '';
+    const sif = !g.asked ? '' : g.got === g.asked
+      ? `<span class="badge sif-received">Sif 46 : tout reçu</span>`
+      : `<span class="badge sif-pending">Sif 46 : ${g.got} sur ${g.asked} reçu${g.got > 1 ? 's' : ''} · attente ${money(g.pending)}</span>`;
+    return `${title}<section class="don-group">
+      <button class="group-head" data-act="toggle-group" data-key="${esc(g.key)}" aria-expanded="${open}">
+        <span class="avatar" style="--h:${hue(g.name)}">${esc(initial(g.name))}</span>
+        <span class="group-id"><span class="group-name">${esc(g.name)}</span>
+          <span class="don-meta">${g.rows.length} don${g.rows.length > 1 ? 's' : ''}</span>${sif}</span>
+        <span class="don-amount">${money(g.total)}</span>
+        <svg class="group-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      ${open ? `<div class="group-rows">${g.rows.map((r) => donRowHtml(r, true)).join('')}</div>` : ''}
+    </section>`;
+  }).join('');
 }
 
 // ---------- Formulaire de don ----------
@@ -1575,6 +1624,8 @@ const actions = {
   'google-signin': () => googleSignIn(),
   'nudge-off': () => { try { localStorage.setItem('tsedaka.nudge', 'off'); } catch {} render(); },
   'don-tab': (el) => { ui.donTab = el.dataset.t; render(); },
+  'don-group': (el) => { ui.group = el.dataset.g; try { localStorage.setItem('tsedaka.group', ui.group); } catch {} render(); },
+  'toggle-group': (el) => { const k = el.dataset.key; if (!closedGroups.delete(k)) closedGroups.add(k); renderDonList(); },
   'goto-todo': () => { ui.donTab = 'todo'; go('dons'); },
   'add-pledge': (el) => openPledgeForm(el.dataset.name ? { beneficiaryId: el.dataset.id || null, beneficiaryName: el.dataset.name, beneficiaryType: el.dataset.type } : {}),
   'edit-pledge': (el) => openPledgeForm({}, { pledge: S().pledges.find((p) => p.id === el.dataset.id), addRow: !!el.dataset.add }),
