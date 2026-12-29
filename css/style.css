@@ -689,3 +689,22 @@ html.locked body { padding: 0; }
 .pl-del { width: 44px; height: auto; min-height: 44px; border-radius: 0; background: transparent; color: var(--muted); }
 .pl-del svg { width: 17px; height: 17px; }
 .pl-del:hover { color: var(--wait); }
+
+/* Dons : vue « Par organisme » */
+.view-tabs { margin: 12px 0 4px; }
+.view-tabs .tab2 { min-height: 38px; }
+.don-group { margin-bottom: 10px; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.group-head { display: flex; align-items: center; gap: 13px; width: 100%; padding: 13px 14px; border: 0; background: none; color: inherit; text-align: left; }
+.group-id { flex: 1; min-width: 0; display: grid; gap: 3px; justify-items: start; }
+.group-name { font-weight: 800; font-size: 15.5px; overflow-wrap: anywhere; }
+.group-id .badge { white-space: normal; text-align: left; }
+.group-arrow { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .15s; }
+.group-head[aria-expanded=true] .group-arrow { transform: rotate(180deg); }
+.group-rows .don { margin: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); }
+.group-rows .don:active { transform: none; }
+@media (min-width: 1000px) {
+  .view-tabs { margin: 14px 0 0; }
+  .don-group { margin: 0; border-radius: 0; box-shadow: none; }
+  .don-group + .don-group { border-top: 1px solid var(--line); }
+  .group-rows { padding-left: 53px; }
+}
