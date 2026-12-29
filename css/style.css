@@ -682,3 +682,10 @@ html.locked body { padding: 0; }
 .motif-sugg { grid-column: 1 / -1; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -2px 0 0; }
 .motif-sugg::-webkit-scrollbar { display: none; }
 .sugg-chip { flex: none; min-height: 34px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 13px; }
+
+/* Corbeille sur chaque promesse de « À donner » */
+.pl-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; background: var(--surface-2); }
+.pl-item .pl-line { min-width: 0; }
+.pl-del { width: 44px; height: auto; min-height: 44px; border-radius: 0; background: transparent; color: var(--muted); }
+.pl-del svg { width: 17px; height: 17px; }
+.pl-del:hover { color: var(--wait); }
