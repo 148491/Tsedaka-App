@@ -43,7 +43,7 @@ Un vrai site web avec comptes utilisateurs : chacun crée son compte (e-mail + m
 sur l'ordinateur comme sur le téléphone, synchronisés automatiquement. Un seul conteneur, base SQLite (`data/tsedaka.db`).
 
 ```bash
-git clone https://github.com/Office1480/Tsedaka-App.git tsedaka
+git clone https://github.com/148491/Tsedaka-App.git tsedaka
 cd tsedaka
 cp .env.example .env
 docker compose up -d --build

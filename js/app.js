@@ -227,10 +227,11 @@ function pledgesHtml() {
           <div class="partner-sub">${g.items.length} promesse${g.items.length > 1 ? 's' : ''}${late ? ` · <span class="late-txt">${late} échue${late > 1 ? 's' : ''}</span>` : ` · prochaine le ${esc(fmtDate(g.items[0].date, { day: 'numeric', month: 'short' }))}`}</div></div>
         <div class="pl-total">${money(g.total)}</div>
       </div>
-      <div class="pl-lines">${g.items.map((p) => `<button class="pl-line ${p.date < today ? 'late' : ''}" data-act="edit-pledge" data-id="${p.id}">
+      <div class="pl-lines">${g.items.map((p) => `<div class="pl-item"><button class="pl-line ${p.date < today ? 'late' : ''}" data-act="edit-pledge" data-id="${p.id}">
           <span class="pl-date">${esc(fmtDate(p.date, { day: 'numeric', month: 'short' }))}</span>
           <span class="pl-motif">${esc(p.motif || '—')}${exclTag(p)}</span>
-          <span class="pl-amt">${money(p.amount)}</span></button>`).join('')}</div>
+          <span class="pl-amt">${money(p.amount)}</span></button>
+          <button class="icon-btn pl-del" data-act="del-pledge" data-id="${p.id}" aria-label="Supprimer la promesse de ${esc(money(p.amount))}" title="Supprimer">${ICON.trash}</button></div>`).join('')}</div>
       <div class="form-actions">
         <button class="btn ghost sm" data-act="edit-pledge" data-id="${g.items[0].id}" data-add="1">${ICON.plus}<span>Ajouter</span></button>
         <button class="btn gold sm grow" data-act="settle" data-key="${esc(g.key)}">${ICON.check}<span>Régler…</span></button>
@@ -1573,6 +1574,12 @@ const actions = {
   'goto-todo': () => { ui.donTab = 'todo'; go('dons'); },
   'add-pledge': (el) => openPledgeForm(el.dataset.name ? { beneficiaryId: el.dataset.id || null, beneficiaryName: el.dataset.name, beneficiaryType: el.dataset.type } : {}),
   'edit-pledge': (el) => openPledgeForm({}, { pledge: S().pledges.find((p) => p.id === el.dataset.id), addRow: !!el.dataset.add }),
+  'del-pledge': (el) => {
+    const p = S().pledges.find((x) => x.id === el.dataset.id);
+    if (!p || !confirm(`Supprimer cette promesse ?\n${p.beneficiaryName} · ${money(p.amount)}${p.motif ? `\n${p.motif}` : ''}`)) return;
+    store.update((s) => { s.pledges = s.pledges.filter((x) => x.id !== p.id); });
+    toast('Promesse supprimée');
+  },
   settle: (el) => openSettle(el.dataset.key),
   'next-quote': (el) => {
     quoteShift[el.dataset.key] = (quoteShift[el.dataset.key] || 0) + 1;
